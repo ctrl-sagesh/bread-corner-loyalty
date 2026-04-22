@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>The Bread Corner — Owner Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+    <style>
+        :root {
+            --primary: #7B3F00;
+            --primary-light: #9C5219;
+            --accent: #D4A017;
+            --bg: #FDF6EC;
+            --card: #FFFFFF;
+            --text: #3D2B1F;
+            --text-light: #8B7355;
+            --success: #27AE60;
+            --danger: #E53E3E;
+            --shadow: 0 8px 32px rgba(123,63,0,0.10);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Poppins', sans-serif; background: var(--bg); min-height: 100vh; }
+
+        /* Login */
+        .login-wrap {
+            min-height: 100vh; display: flex; align-items: center;
+            justify-content: center; padding: 20px;
+        }
+        .login-box { background: white; border-radius: 24px; padding: 36px; width: 100%; max-width: 400px; box-shadow: var(--shadow); }
+        .login-logo { text-align: center; margin-bottom: 28px; }
+        .login-logo .icon {
+            width: 72px; height: 72px;
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            border-radius: 20px; font-size: 36px; display: flex; align-items: center;
+            justify-content: center; margin: 0 auto 14px; box-shadow: 0 8px 24px rgba(123,63,0,0.25);
+        }
+        .login-logo h1 { font-family: 'Playfair Display', serif; font-size: 24px; color: var(--primary); }
+        .login-logo p { font-size: 13px; color: var(--text-light); margin-top: 4px; }
+        .form-group { margin-bottom: 14px; }
+        .form-group label { font-size: 13px; font-weight: 500; color: var(--text); display: block; margin-bottom: 6px; }
+        .form-group input {
+            width: 100%; padding: 12px 16px; border: 2px solid #E8DDD5; border-radius: 10px;
+            font-size: 15px; font-family: 'Poppins', sans-serif; outline: none; transition: border-color 0.2s;
+        }
+        .form-group input:focus { border-color: var(--primary); }
+        .btn {
+            width: 100%; padding: 13px 20px; border-radius: 12px; border: none;
+            font-size: 15px; font-weight: 600; cursor: pointer;
+            font-family: 'Poppins', sans-serif; transition: all 0.2s;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,0,0,0.1); }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-danger  { background: var(--danger);  color: white; }
+        .btn-sm { width: auto; padding: 7px 14px; font-size: 13px; border-radius: 8px; }
+        .btn-outline-sm {
+            background: #F5EDE5; color: var(--primary); border: none; border-radius: 8px;
+            padding: 7px 14px; font-size: 13px; font-weight: 500; cursor: pointer;
+            font-family: 'Poppins', sans-serif; transition: all 0.2s;
+        }
+        .btn-outline-sm:hover { background: #EAD9C8; }
+        .error-msg {
+            background: #FFF0F0; border: 1px solid #FFCDD2; color: #C62828;
+            border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-top: 12px; display: none;
+        }
+
+        /* Main Layout */
+        #mainApp { display: none; }
+        .topbar {
+            background: white; padding: 0 20px; height: 60px;
+            display: flex; align-items: center; justify-content: space-between;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06); position: sticky; top: 0; z-index: 100;
+        }
+        .topbar-left { display: flex; align-items: center; gap: 12px; }
+        .topbar-logo {
+            width: 38px; height: 38px; background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            border-radius: 10px; font-size: 20px; display: flex; align-items: center; justify-content: center;
+        }
+        .topbar-title { font-weight: 600; color: var(--text); font-size: 15px; }
+        .topbar-title span { font-size: 12px; font-weight: 400; color: var(--text-light); display: block; }
+        .topbar-right { display: flex; align-items: center; gap: 10px; }
+        .admin-badge {
+            background: #FFF3E0; color: var(--primary); font-size: 12px; font-weight: 500;
+            padding: 4px 10px; border-radius: 100px;
+        }
+        .signout-btn {
+            background: #F5EDE5; border: none; color: var(--text-light);
+            font-size: 13px; padding: 7px 14px; border-radius: 8px; cursor: pointer;
+            font-family: 'Poppins', sans-serif; transition: background 0.2s;
+        }
+        .signout-btn:hover { background: #EAD9C8; }
+
+        /* Tabs */
+        .tabs { display: flex; background: white; border-bottom: 1px solid #F0E6DC; }
+        .tab {
+            flex: 1; padding: 14px 10px; text-align: center; font-size: 13px; font-weight: 500;
+            color: var(--text-light); cursor: pointer; border: none; background: none;
+            font-family: 'Poppins', sans-serif; border-bottom: 3px solid transparent;
+            transition: all 0.2s;
+        }
+        .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+        .tab-content { display: none; padding: 20px; max-width: 640px; margin: 0 auto; }
+        .tab-content.active { display: block; }
+
+        /* Stats */
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+        .stat-card {
+            background: white; border-radius: 16px; padding: 18px 14px;
+            text-align: center; box-shadow: var(--shadow);
+        }
+        .stat-card .val { font-size: 28px; font-weight: 700; color: var(--primary); line-height: 1; }
+        .stat-card .lbl { font-size: 12px; color: var(--text-light); margin-top: 5px; }
+
+        /* QR Section */
+        .qr-card {
+            background: white; border-radius: 20px; padding: 28px; text-align: center;
+            box-shadow: var(--shadow); margin-bottom: 16px;
+        }
+        .qr-card h3 { font-family: 'Playfair Display', serif; font-size: 20px; color: var(--primary); margin-bottom: 6px; }
+        .qr-card p { font-size: 13px; color: var(--text-light); margin-bottom: 20px; }
+        #qrCanvas {
+            border-radius: 16px; padding: 16px; background: white;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1); display: inline-block;
+        }
+        .qr-code-label {
+            background: var(--primary); color: white; font-size: 12px; font-weight: 600;
+            padding: 6px 20px; border-radius: 100px; display: inline-block; margin-top: 14px;
+            letter-spacing: 0.5px;
+        }
+        .daily-hint {
+            background: #FFF9EC; border: 1px solid #F5CA3A; border-radius: 12px;
+            padding: 14px 18px; font-size: 13px; color: #7A5C00; margin-top: 16px; text-align: left;
+        }
+        .daily-hint strong { display: block; margin-bottom: 4px; }
+
+        /* Customer List */
+        .search-box {
+            background: white; border-radius: 12px; border: 2px solid #E8DDD5;
+            padding: 11px 16px; font-size: 14px; font-family: 'Poppins', sans-serif;
+            width: 100%; outline: none; margin-bottom: 16px; transition: border-color 0.2s;
+        }
+        .search-box:focus { border-color: var(--primary); }
+        .customer-card {
+            background: white; border-radius: 16px; padding: 16px 18px;
+            margin-bottom: 10px; box-shadow: var(--shadow);
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        }
+        .customer-card .avatar {
+            width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-size: 16px; font-weight: 600; flex-shrink: 0;
+        }
+        .customer-card .info { flex: 1; min-width: 0; }
+        .customer-card .info .name { font-size: 15px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .customer-card .info .meta { font-size: 12px; color: var(--text-light); margin-top: 2px; }
+        .stamp-pill {
+            background: #F5EDE5; border-radius: 100px; padding: 6px 12px;
+            font-size: 13px; font-weight: 600; color: var(--primary); white-space: nowrap;
+        }
+        .stamp-pill.full { background: linear-gradient(135deg, #F5CA3A, #D4A017); color: white; }
+        .redeem-btn {
+            background: var(--success); color: white; border: none; border-radius: 8px;
+            padding: 7px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+            font-family: 'Poppins', sans-serif; transition: all 0.2s; white-space: nowrap;
+        }
+        .redeem-btn:hover { background: #219653; }
+        .empty-state { text-align: center; padding: 50px 20px; color: var(--text-light); font-size: 14px; }
+        .empty-state .icon { font-size: 48px; display: block; margin-bottom: 12px; }
+
+        /* Toast */
+        .toast {
+            position: fixed; bottom: 30px; left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: #2D3748; color: white; padding: 13px 24px; border-radius: 100px;
+            font-size: 14px; font-weight: 500; transition: transform 0.3s; z-index: 9999;
+            white-space: nowrap; max-width: 90vw; text-align: center;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+
+        /* Spinner */
+        .spinner {
+            width: 36px; height: 36px; border: 3px solid #E8DDD5;
+            border-top-color: var(--primary); border-radius: 50%;
+            animation: spin 0.8s linear infinite; margin: 30px auto;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @media (max-width: 400px) {
+            .stats-grid { grid-template-columns: repeat(3, 1fr); }
+            .stat-card .val { font-size: 22px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Login Page -->
+<div id="loginPage">
+    <div class="login-wrap">
+        <div class="login-box">
+            <div class="login-logo">
+                <div class="icon">🍞</div>
+                <h1>Owner Dashboard</h1>
+                <p>The Bread Corner · Admin Only</p>
+            </div>
+            <div class="form-group">
+                <label>Owner Email</label>
+                <input type="email" id="adminEmail" placeholder="owner@gmail.com">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="adminPass" placeholder="••••••••" onkeydown="if(event.key==='Enter')adminLogin()">
+            </div>
+            <button class="btn btn-primary" onclick="adminLogin()">Sign In to Dashboard</button>
+            <div class="error-msg" id="loginError"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Main App -->
+<div id="mainApp">
+    <div class="topbar">
+        <div class="topbar-left">
+            <div class="topbar-logo">🍞</div>
+            <div class="topbar-title">
+                The Bread Corner
+                <span>Owner Dashboard</span>
+            </div>
+        </div>
+        <div class="topbar-right">
+            <span class="admin-badge" id="adminBadge">Admin</span>
+            <button class="signout-btn" onclick="adminSignOut()">Sign Out</button>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <button class="tab active" onclick="switchTab('qr')">📱 QR Code</button>
+        <button class="tab" onclick="switchTab('customers')">👥 Customers</button>
+        <button class="tab" onclick="switchTab('stats')">📊 Stats</button>
+    </div>
+
+    <!-- QR Tab -->
+    <div id="tabQr" class="tab-content active">
+        <div class="qr-card">
+            <h3>🍞 The Bread Corner — Loyalty QR</h3>
+            <p>Show this to customers after each purchase. They scan it to get a stamp.</p>
+            <div id="qrCanvas"></div>
+            <div class="qr-code-label" id="qrCodeLabel">Loading...</div>
+            <div class="daily-hint">
+                <strong>📌 This QR code never changes — print it once!</strong>
+                Print this and paste it at your counter. Each customer can only get
+                1 stamp per day, so they cannot cheat by scanning multiple times.
+            </div>
+        </div>
+        <div style="background:white;border-radius:16px;padding:20px;box-shadow:var(--shadow)">
+            <p style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:12px">HOW TO USE</p>
+            <div style="font-size:13px;color:var(--text-light);line-height:2">
+                1. Customer pays for their order<br>
+                2. Show them this QR code on your phone/tablet<br>
+                3. They scan it — stamp is added automatically<br>
+                4. At 10 stamps, they see a reward screen<br>
+                5. They show you their phone → give them a free item<br>
+                6. Click "Mark Redeemed" in the Customers tab
+            </div>
+        </div>
+    </div>
+
+    <!-- Customers Tab -->
+    <div id="tabCustomers" class="tab-content">
+        <input class="search-box" type="text" placeholder="🔍  Search by name or email..." oninput="filterCustomers(this.value)" id="searchInput">
+        <div id="customerList"><div class="spinner"></div></div>
+    </div>
+
+    <!-- Stats Tab -->
+    <div id="tabStats" class="tab-content">
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="val" id="statTotal">—</div>
+                <div class="lbl">Customers</div>
+            </div>
+            <div class="stat-card">
+                <div class="val" id="statStampsToday">—</div>
+                <div class="lbl">Stamps Today</div>
+            </div>
+            <div class="stat-card">
+                <div class="val" id="statRewards">—</div>
+                <div class="lbl">Rewards Given</div>
+            </div>
+        </div>
+        <div style="background:white;border-radius:16px;padding:20px;box-shadow:var(--shadow);margin-bottom:16px">
+            <p style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:14px">TOP CUSTOMERS</p>
+            <div id="topCustomers"></div>
+        </div>
+        <div style="background:#FFF9EC;border:1px solid #F5CA3A;border-radius:16px;padding:18px">
+            <p style="font-size:13px;font-weight:600;color:#7A5C00;margin-bottom:8px">📞 Support</p>
+            <p style="font-size:13px;color:#7A5C00">For help with the loyalty system, contact your developer.</p>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── CONFIG — paste your Supabase values below ───────────────────────────────
+const SUPABASE_URL      = 'https://qfqvloumyjendwzarrva.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFmcXZsb3VteWplbmR3emFycnZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYwMDk2MzIsImV4cCI6MjA5MTU4NTYzMn0.sC7QYGFv8goj3EXCaCIIWM3naF9iXBo0L0849u1Z53o';
+const SITE_URL          = 'https://thebreadcorner.netlify.app';
+// ── Add all admin emails here (owner + you) ──────────────────────────────────
+const ADMIN_EMAILS      = [
+    'sageshadhikari@gmail.com',   // your email (developer)
+    'rajthapasubodh@gmail.com',     // owner's email — replace this!
+];
+// ─────────────────────────────────────────────────────────────────────────────
+
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let allCustomers = [];
+
+function showToast(msg, ms = 3000) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), ms);
+}
+
+function switchTab(name) {
+    document.querySelectorAll('.tab').forEach((t, i) => {
+        t.classList.toggle('active', ['qr','customers','stats'][i] === name);
+    });
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.getElementById('tab' + name.charAt(0).toUpperCase() + name.slice(1)).classList.add('active');
+    if (name === 'customers') loadCustomers();
+    if (name === 'stats') loadStats();
+}
+
+// Generate permanent QR code (no rotating code — print once, use forever)
+function generateQR() {
+    document.getElementById('qrCodeLabel').textContent = '📌 Permanent — Print & Paste at Counter';
+    const container = document.getElementById('qrCanvas');
+    container.innerHTML = '';
+    const qrUrl = SITE_URL + '?s=1';
+    QRCode.toCanvas(document.createElement('canvas'), qrUrl, {
+        width: 220, margin: 2,
+        color: { dark: '#7B3F00', light: '#FFFFFF' }
+    }, (err, canvas) => {
+        if (!err) { canvas.style.borderRadius = '8px'; container.appendChild(canvas); }
+    });
+}
+
+// Admin login
+async function adminLogin() {
+    const email = document.getElementById('adminEmail').value.trim();
+    const pass  = document.getElementById('adminPass').value;
+    const err   = document.getElementById('loginError');
+
+    if (!email || !pass) { err.textContent = 'Please enter email and password.'; err.style.display = 'block'; return; }
+    if (!ADMIN_EMAILS.map(e => e.toLowerCase()).includes(email.toLowerCase())) {
+        err.textContent = 'Access denied. This is the owner-only dashboard.';
+        err.style.display = 'block'; return;
+    }
+
+    const { data, error } = await db.auth.signInWithPassword({ email, password: pass });
+    if (error) { err.textContent = error.message; err.style.display = 'block'; return; }
+
+    document.getElementById('adminBadge').textContent = email.split('@')[0];
+    document.getElementById('loginPage').style.display = 'none';
+    document.getElementById('mainApp').style.display   = 'block';
+    generateQR();
+}
+
+async function adminSignOut() {
+    await db.auth.signOut();
+    document.getElementById('loginPage').style.display = 'block';
+    document.getElementById('mainApp').style.display   = 'none';
+}
+
+// Load customers
+async function loadCustomers() {
+    document.getElementById('customerList').innerHTML = '<div class="spinner"></div>';
+    const { data, error } = await db.from('customers').select('*').order('stamps', { ascending: false });
+    if (error) { document.getElementById('customerList').innerHTML = '<p style="color:red;padding:20px">Error loading customers.</p>'; return; }
+    allCustomers = data || [];
+    renderCustomers(allCustomers);
+}
+
+function renderCustomers(list) {
+    const el = document.getElementById('customerList');
+    if (!list.length) {
+        el.innerHTML = '<div class="empty-state"><span class="icon">👥</span>No customers yet. Share the QR code to get started!</div>';
+        return;
+    }
+    el.innerHTML = list.map(c => {
+        const initials  = (c.name || 'C').split(' ').map(w => w[0]).join('').toUpperCase().substring(0, 2);
+        const isFull    = c.stamps >= 10;
+        const isPhone   = c.email && c.email.startsWith('ph') && c.email.endsWith('@breadcorner.app');
+        const contact   = isPhone
+            ? '📱 ' + (c.phone || c.email.replace('ph','').replace('@breadcorner.app',''))
+            : c.email;
+        return `
+        <div class="customer-card">
+            <div class="avatar">${initials}</div>
+            <div class="info">
+                <div class="name">${c.name || 'Unknown'}</div>
+                <div class="meta">${contact} · ${c.total_stamps} visits · ${c.rewards_earned} rewards</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+                <span class="stamp-pill ${isFull ? 'full' : ''}">${c.stamps}/10 🍞</span>
+                ${isFull ? `<button class="redeem-btn" onclick="redeemReward('${c.id}','${(c.name||'').replace(/'/g,'')}')" >✓ Redeem</button>` : ''}
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function filterCustomers(q) {
+    const filtered = q
+        ? allCustomers.filter(c =>
+            (c.name || '').toLowerCase().includes(q.toLowerCase()) ||
+            (c.email || '').toLowerCase().includes(q.toLowerCase()))
+        : allCustomers;
+    renderCustomers(filtered);
+}
+
+async function redeemReward(customerId, customerName) {
+    if (!confirm(`Mark reward as redeemed for ${customerName}?\nThis will reset their stamps to 0.`)) return;
+    const { error } = await db.from('customers')
+        .update({ stamps: 0, last_visit: new Date().toISOString() })
+        .eq('id', customerId);
+    if (error) { showToast('Error: ' + error.message); return; }
+    showToast(`✅ Reward redeemed for ${customerName}!`);
+    await loadCustomers();
+}
+
+// Load stats
+async function loadStats() {
+    const { data: customers } = await db.from('customers').select('*');
+    const { data: logs } = await db.from('stamp_logs').select('created_at').gte('created_at', new Date().toISOString().split('T')[0]);
+
+    if (customers) {
+        document.getElementById('statTotal').textContent   = customers.length;
+        document.getElementById('statStampsToday').textContent = (logs || []).length;
+        document.getElementById('statRewards').textContent = customers.reduce((s, c) => s + (c.rewards_earned || 0), 0);
+
+        const top = [...customers].sort((a, b) => b.total_stamps - a.total_stamps).slice(0, 5);
+        document.getElementById('topCustomers').innerHTML = top.length
+            ? top.map((c, i) => `
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:${i < top.length-1 ? '1px solid #F0E6DC' : 'none'}">
+                    <div style="display:flex;align-items:center;gap:12px">
+                        <span style="font-size:18px">${['🥇','🥈','🥉','4️⃣','5️⃣'][i]}</span>
+                        <div>
+                            <div style="font-size:14px;font-weight:600;color:var(--text)">${c.name || 'Unknown'}</div>
+                            <div style="font-size:12px;color:var(--text-light)">${c.total_stamps} total visits</div>
+                        </div>
+                    </div>
+                    <span style="font-size:13px;font-weight:600;color:var(--primary)">${c.stamps}/10 🍞</span>
+                </div>`).join('')
+            : '<p style="font-size:14px;color:var(--text-light)">No customers yet.</p>';
+    }
+}
+
+// Check if already logged in
+(async () => {
+    const { data: { session } } = await db.auth.getSession();
+    if (session && ADMIN_EMAILS.map(e => e.toLowerCase()).includes(session.user.email.toLowerCase())) {
+        document.getElementById('adminBadge').textContent = session.user.email.split('@')[0];
+        document.getElementById('loginPage').style.display = 'none';
+        document.getElementById('mainApp').style.display   = 'block';
+        generateQR();
+    }
+})();
+</script>
+</body>
+</html>

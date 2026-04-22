@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>The Bread Corner — Loyalty Card</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --primary: #7B3F00; --primary-light: #9C5219;
+            --accent: #D4A017; --bg: #FDF6EC; --card: #FFFFFF;
+            --text: #3D2B1F; --text-light: #8B7355;
+            --success: #27AE60; --shadow: 0 10px 40px rgba(139,69,19,0.12);
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family:'Poppins',sans-serif; background:var(--bg);
+            min-height:100vh; display:flex; flex-direction:column;
+            align-items:center; justify-content:center; padding:20px; overflow-x:hidden;
+        }
+
+        /* ── Floating bakery background ── */
+        #floatingBg { position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:0; overflow:hidden; }
+        .float-item { position:absolute; bottom:-80px; opacity:0; user-select:none; line-height:1; }
+        .float-a { animation:floatA linear infinite; }
+        .float-b { animation:floatB linear infinite; }
+        .float-c { animation:floatC linear infinite; }
+        @keyframes floatA {
+            0%   { transform:translateY(0) translateX(0px) rotate(0deg); opacity:0; }
+            6%   { opacity:var(--op); } 88% { opacity:var(--op); }
+            100% { transform:translateY(-115vh) translateX(30px) rotate(360deg); opacity:0; }
+        }
+        @keyframes floatB {
+            0%   { transform:translateY(0) translateX(0px) rotate(0deg); opacity:0; }
+            6%   { opacity:var(--op); } 88% { opacity:var(--op); }
+            100% { transform:translateY(-115vh) translateX(-40px) rotate(-300deg); opacity:0; }
+        }
+        @keyframes floatC {
+            0%   { transform:translateY(0) translateX(0px) rotate(10deg); opacity:0; }
+            6%   { opacity:var(--op); }
+            50%  { transform:translateY(-55vh) translateX(25px) rotate(200deg); }
+            88%  { opacity:var(--op); }
+            100% { transform:translateY(-115vh) translateX(-15px) rotate(380deg); opacity:0; }
+        }
+
+        /* ── Confetti ── */
+        .confetti-piece {
+            position:fixed; z-index:9997; border-radius:3px;
+            animation:confettiFall ease-in forwards; pointer-events:none;
+        }
+        @keyframes confettiFall {
+            0%   { transform:translateY(-20px) rotate(0deg); opacity:1; }
+            100% { transform:translateY(105vh) rotate(720deg); opacity:0; }
+        }
+
+        .screen { display:none; width:100%; max-width:420px; flex-direction:column; align-items:center; position:relative; z-index:1; }
+        .screen.active { display:flex; }
+
+        .header { text-align:center; margin-bottom:28px; }
+        .logo {
+            width:80px; height:80px;
+            background:linear-gradient(135deg,var(--primary),var(--primary-light));
+            border-radius:22px; display:flex; align-items:center; justify-content:center;
+            font-size:40px; margin:0 auto 14px;
+            box-shadow:0 8px 24px rgba(123,63,0,0.25);
+            animation:logoBounce 2s ease-in-out infinite;
+        }
+        @keyframes logoBounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+        .header h1 { font-family:'Playfair Display',serif; font-size:28px; color:var(--primary); }
+        .header p  { color:var(--text-light); font-size:13px; margin-top:4px; }
+
+        .card { background:var(--card); border-radius:24px; padding:28px; width:100%; box-shadow:var(--shadow); }
+
+        /* ── Method Toggle (Email / Phone) ── */
+        .method-toggle {
+            display:flex; gap:8px; margin-bottom:18px;
+        }
+        .method-btn {
+            flex:1; padding:10px 12px; border-radius:12px; border:2px solid #E8DDD5;
+            font-size:13px; font-weight:600; cursor:pointer; background:white;
+            color:var(--text-light); font-family:'Poppins',sans-serif; transition:all 0.2s;
+        }
+        .method-btn.active {
+            background:var(--primary); color:white; border-color:var(--primary);
+            box-shadow:0 4px 14px rgba(123,63,0,0.2);
+        }
+        .method-btn:not(.active):hover { border-color:var(--primary); color:var(--primary); }
+
+        .btn {
+            width:100%; padding:14px 20px; border-radius:12px; border:none;
+            font-size:15px; font-weight:600; cursor:pointer;
+            display:flex; align-items:center; justify-content:center; gap:10px;
+            transition:all 0.2s; font-family:'Poppins',sans-serif;
+        }
+        .btn:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(0,0,0,0.12); }
+        .btn:active { transform:translateY(0); }
+        .btn-primary { background:var(--primary); color:white; }
+        .btn-primary:hover { background:var(--primary-light); }
+        .btn-outline { background:#F5EDE5; color:var(--text-light); font-size:14px; }
+
+        .tab-switch { display:flex; background:#F5EDE5; border-radius:10px; padding:4px; margin-bottom:20px; }
+        .tab-btn {
+            flex:1; padding:9px; border:none; background:transparent; border-radius:8px;
+            font-size:14px; font-weight:500; cursor:pointer; color:var(--text-light);
+            font-family:'Poppins',sans-serif; transition:all 0.2s;
+        }
+        .tab-btn.active { background:white; color:var(--primary); box-shadow:0 2px 8px rgba(0,0,0,0.08); }
+
+        .form-group { margin-bottom:14px; }
+        .form-group label { font-size:13px; font-weight:500; color:var(--text); display:block; margin-bottom:6px; }
+        .form-group input {
+            width:100%; padding:12px 16px; border:2px solid #E8DDD5; border-radius:10px;
+            font-size:15px; font-family:'Poppins',sans-serif; outline:none;
+            transition:border-color 0.2s; background:#FAFAF8;
+        }
+        .form-group input:focus { border-color:var(--primary); background:white; }
+
+        .input-hint { font-size:12px; color:var(--text-light); margin-top:4px; }
+
+        .error-msg {
+            background:#FFF0F0; border:1px solid #FFCDD2; color:#C62828;
+            border-radius:10px; padding:10px 14px; font-size:13px; margin-top:12px; display:none;
+        }
+        .success-msg {
+            background:#F0FFF4; border:1px solid #9AE6B4; color:#276749;
+            border-radius:10px; padding:10px 14px; font-size:13px; margin-top:12px; display:none;
+        }
+
+        /* Forgot password */
+        .forgot-link { text-align:center; margin-top:12px; }
+        .forgot-link button {
+            background:none; border:none; color:var(--text-light); font-size:13px;
+            cursor:pointer; font-family:'Poppins',sans-serif;
+            text-decoration:underline; text-underline-offset:3px;
+        }
+        .forgot-link button:hover { color:var(--primary); }
+        .forgot-box {
+            margin-top:16px; padding:16px; background:#FFF9EC;
+            border-radius:12px; border:1.5px solid #F5CA3A; display:none;
+        }
+        .forgot-box p { font-size:13px; color:var(--text-light); margin-bottom:10px; }
+
+        /* Loyalty Card */
+        .loyalty-card {
+            background:linear-gradient(135deg,var(--primary) 0%,#5C2E00 100%);
+            border-radius:20px; padding:24px; color:white; margin-bottom:18px;
+            position:relative; overflow:hidden;
+        }
+        .loyalty-card::after {
+            content:'🍞'; position:absolute; right:-15px; bottom:-25px;
+            font-size:110px; opacity:0.08; pointer-events:none;
+        }
+        .loyalty-card .customer-name  { font-size:19px; font-weight:600; margin-bottom:3px; }
+        .loyalty-card .customer-email { font-size:12px; opacity:0.65; margin-bottom:18px; }
+        .loyalty-card .stamp-big      { font-size:46px; font-weight:700; line-height:1; }
+        .loyalty-card .stamp-sub      { font-size:13px; opacity:0.75; margin-top:3px; }
+        .loyalty-card .visits         { font-size:12px; opacity:0.55; margin-top:6px; }
+
+        /* Stamp Grid */
+        .stamp-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:16px; }
+        .stamp {
+            aspect-ratio:1; border-radius:50%; border:2.5px solid #E8DDD5;
+            display:flex; align-items:center; justify-content:center;
+            font-size:20px; transition:all 0.35s; background:#FAF5F0;
+        }
+        .stamp.empty::after { content:'○'; color:#C5B9AE; font-size:18px; }
+        .stamp.filled {
+            border-color:var(--accent); background:linear-gradient(135deg,#F5CA3A,#D4A017);
+            box-shadow:0 4px 14px rgba(212,160,23,0.35); transform:scale(1.06);
+        }
+        .stamp.filled::after { content:'🍞'; }
+        .stamp.new-stamp { animation:pop 0.5s cubic-bezier(0.34,1.56,0.64,1); }
+        @keyframes pop { 0%{transform:scale(0.3)} 100%{transform:scale(1.06)} }
+
+        .progress-bar { background:#F0E6DC; border-radius:100px; height:7px; margin-bottom:8px; overflow:hidden; }
+        .progress-fill { height:100%; background:linear-gradient(90deg,var(--primary),var(--accent)); border-radius:100px; transition:width 0.6s ease; }
+        .progress-text { font-size:13px; color:var(--text-light); text-align:center; }
+
+        .info-bar {
+            background:white; border-radius:16px; padding:16px 20px;
+            display:flex; justify-content:space-between; align-items:center;
+            margin-bottom:14px; box-shadow:var(--shadow);
+        }
+        .info-bar span:first-child { font-size:14px; color:var(--text-light); }
+        .info-bar span:last-child   { font-size:14px; font-weight:600; color:var(--primary); }
+
+        /* Reward Screen */
+        .reward-card {
+            background:linear-gradient(135deg,#F5CA3A,#D4A017);
+            border-radius:24px; padding:32px 24px; text-align:center; color:white;
+            margin-bottom:18px; box-shadow:0 12px 40px rgba(212,160,23,0.35);
+            animation:rewardPulse 1.5s ease-in-out infinite;
+        }
+        @keyframes rewardPulse {
+            0%,100%{box-shadow:0 12px 40px rgba(212,160,23,0.35)}
+            50%{box-shadow:0 12px 60px rgba(212,160,23,0.65)}
+        }
+        .reward-card .big-emoji { font-size:72px; display:block; margin-bottom:14px; animation:spinAnim 3s linear infinite; }
+        .reward-card h2 { font-family:'Playfair Display',serif; font-size:28px; margin-bottom:8px; }
+        .reward-card p  { font-size:14px; opacity:0.9; line-height:1.6; }
+        .reward-voucher {
+            background:white; border-radius:20px; padding:24px; text-align:center;
+            margin-bottom:18px; border:2.5px dashed var(--accent); box-shadow:var(--shadow);
+        }
+        .reward-voucher .shop-name { font-family:'Playfair Display',serif; font-size:22px; color:var(--primary); }
+        .reward-voucher .free-item { font-size:28px; font-weight:700; color:var(--accent); margin:12px 0 4px; }
+        .reward-voucher .valid     { font-size:12px; color:var(--text-light); }
+
+        /* Reset Password Screen */
+        .reset-card { background:white; border-radius:24px; padding:32px 28px; width:100%; box-shadow:var(--shadow); }
+        .reset-card h2 { font-family:'Playfair Display',serif; font-size:22px; color:var(--primary); margin-bottom:6px; }
+        .reset-card p  { font-size:13px; color:var(--text-light); margin-bottom:20px; }
+
+        /* Phone forgot box */
+        .contact-box {
+            text-align:center; padding:20px 12px;
+        }
+        .contact-box .contact-icon { font-size:40px; display:block; margin-bottom:10px; }
+        .contact-box h4 { font-size:15px; font-weight:600; color:var(--text); margin-bottom:6px; }
+        .contact-box p  { font-size:13px; color:var(--text-light); margin-bottom:16px; line-height:1.5; }
+        .call-btn {
+            display:inline-flex; align-items:center; gap:8px;
+            background:var(--primary); color:white; padding:12px 26px;
+            border-radius:12px; text-decoration:none; font-weight:600;
+            font-size:14px; font-family:'Poppins',sans-serif;
+            box-shadow:0 4px 14px rgba(123,63,0,0.25); transition:all 0.2s;
+        }
+        .call-btn:hover { background:var(--primary-light); transform:translateY(-1px); }
+
+        /* Fields info label */
+        .fields-label {
+            font-size:11px; font-weight:600; letter-spacing:0.8px;
+            color:var(--text-light); text-transform:uppercase;
+            margin-bottom:14px; padding-bottom:10px;
+            border-bottom:1px solid #F0E6DC;
+        }
+
+        /* Email confirmed screen */
+        .confirmed-card {
+            background:linear-gradient(135deg,var(--success),#219653);
+            border-radius:24px; padding:32px 24px; text-align:center; color:white;
+            margin-bottom:18px; box-shadow:0 12px 40px rgba(39,174,96,0.3);
+        }
+        .confirmed-card .big-icon { font-size:64px; display:block; margin-bottom:14px; }
+        .confirmed-card h2 { font-family:'Playfair Display',serif; font-size:26px; margin-bottom:8px; }
+        .confirmed-card p  { font-size:14px; opacity:0.9; }
+
+        /* Toast */
+        .toast {
+            position:fixed; bottom:30px; left:50%;
+            transform:translateX(-50%) translateY(100px);
+            background:#2D3748; color:white; padding:13px 24px; border-radius:100px;
+            font-size:14px; font-weight:500; transition:transform 0.3s; z-index:9999;
+            white-space:nowrap; max-width:90vw; text-align:center;
+        }
+        .toast.show { transform:translateX(-50%) translateY(0); }
+
+        /* Loading */
+        .loading { text-align:center; padding:50px 20px; }
+        .spinner {
+            width:44px; height:44px; border:3.5px solid #E8DDD5;
+            border-top-color:var(--primary); border-radius:50%;
+            animation:spinAnim 0.8s linear infinite; margin:0 auto 16px;
+        }
+        @keyframes spinAnim { to{transform:rotate(360deg)} }
+        .loading p { color:var(--text-light); font-size:14px; }
+    </style>
+</head>
+<body>
+
+<div id="floatingBg"></div>
+
+<!-- Loading -->
+<div id="loadingScreen" class="screen active">
+    <div class="header"><div class="logo">🍞</div><h1>The Bread Corner</h1><p>Chandragiri, Kathmandu</p></div>
+    <div class="loading"><div class="spinner"></div><p>Loading your card...</p></div>
+</div>
+
+<!-- Login -->
+<div id="loginScreen" class="screen">
+    <div class="header"><div class="logo">🍞</div><h1>The Bread Corner</h1><p>Collect stamps, earn free treats!</p></div>
+    <div class="card">
+
+        <!-- Method Toggle -->
+        <div class="method-toggle">
+            <button id="methodBtnEmail" class="method-btn active" onclick="switchMethod('email')">📧 Email</button>
+            <button id="methodBtnPhone" class="method-btn" onclick="switchMethod('phone')">📱 Phone Number</button>
+        </div>
+
+        <!-- Sign In / Register Tabs -->
+        <div class="tab-switch">
+            <button class="tab-btn active" id="loginTab" onclick="switchTab('login')">Sign In</button>
+            <button class="tab-btn" id="registerTab" onclick="switchTab('register')">New? Register</button>
+        </div>
+
+        <!-- ── SIGN IN FORM ── -->
+        <div id="loginForm">
+
+            <!-- Email login fields -->
+            <div id="loginEmailFields">
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" id="loginEmail" placeholder="your@email.com">
+                </div>
+            </div>
+
+            <!-- Phone login fields -->
+            <div id="loginPhoneFields" style="display:none">
+                <div class="form-group">
+                    <label>Phone Number</label>
+                    <input type="tel" id="loginPhone" placeholder="e.g. 9841234567">
+                    <p class="input-hint">Enter the number you registered with</p>
+                </div>
+            </div>
+
+            <!-- Password (shared) -->
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="loginPassword" placeholder="••••••••" onkeydown="if(event.key==='Enter')loginUser()">
+            </div>
+
+            <button class="btn btn-primary" onclick="loginUser()">Sign In →</button>
+
+            <!-- Forgot password (works for both email and phone) -->
+            <div class="forgot-link">
+                <button onclick="toggleForgot()">Forgot your password?</button>
+            </div>
+
+            <!-- Email: send reset link -->
+            <div class="forgot-box" id="forgotBox">
+                <p>Enter your email — we will send a reset link instantly.</p>
+                <div class="form-group" style="margin-bottom:10px">
+                    <input type="email" id="forgotEmail" placeholder="your@email.com">
+                </div>
+                <button class="btn btn-primary" style="font-size:14px;padding:11px" onclick="sendReset()">Send Reset Link 📧</button>
+            </div>
+
+            <!-- Phone: contact shop -->
+            <div class="forgot-box" id="forgotPhoneBox" style="display:none">
+                <div class="contact-box">
+                    <span class="contact-icon">🔑</span>
+                    <h4>Contact the shop to reset</h4>
+                    <p>Phone accounts cannot reset via email.<br>The owner will reset your password for you — it only takes a minute!</p>
+                    <a href="tel:9705380567" class="call-btn">📞 Call 970-5380567</a>
+                </div>
+            </div>
+
+            <div class="success-msg" id="resetSuccess">✅ Reset link sent! Check your email inbox (also check spam).</div>
+        </div>
+
+        <!-- ── REGISTER FORM ── -->
+        <div id="registerForm" style="display:none">
+
+            <!-- Email register -->
+            <div id="regEmailFields">
+                <p class="fields-label">📧 Register with Email</p>
+                <div class="form-group">
+                    <label>Full Name <span style="color:#E53E3E">*</span></label>
+                    <input type="text" id="regName" placeholder="e.g. Ram Sharma">
+                </div>
+                <div class="form-group">
+                    <label>Email Address <span style="color:#E53E3E">*</span></label>
+                    <input type="email" id="regEmail" placeholder="your@email.com">
+                </div>
+                <div class="form-group">
+                    <label>Phone Number <span style="color:var(--text-light);font-weight:400;font-size:12px">(optional)</span></label>
+                    <input type="tel" id="regPhoneOptional" placeholder="e.g. 9841234567">
+                    <p class="input-hint">So the shop can send you special offers</p>
+                </div>
+                <div class="form-group">
+                    <label>Password <span style="color:#E53E3E">*</span></label>
+                    <input type="password" id="regEmailPassword" placeholder="Min. 6 characters">
+                </div>
+                <button class="btn btn-primary" onclick="registerUser()">Create My Card 🍞</button>
+            </div>
+
+            <!-- Phone register -->
+            <div id="regPhoneFields" style="display:none">
+                <p class="fields-label">📱 Register with Phone Number</p>
+                <div class="form-group">
+                    <label>Full Name <span style="color:#E53E3E">*</span></label>
+                    <input type="text" id="regNamePhone" placeholder="e.g. Ram Sharma">
+                </div>
+                <div class="form-group">
+                    <label>Phone Number <span style="color:#E53E3E">*</span></label>
+                    <input type="tel" id="regPhone" placeholder="e.g. 9841234567">
+                    <p class="input-hint">📌 This is your login ID — use the same number every time</p>
+                </div>
+                <div class="form-group">
+                    <label>Password <span style="color:#E53E3E">*</span></label>
+                    <input type="password" id="regPhonePassword" placeholder="Min. 6 characters">
+                    <p class="input-hint">Choose something easy to remember</p>
+                </div>
+                <button class="btn btn-primary" onclick="registerUser()">Create My Card 🍞</button>
+            </div>
+
+        </div>
+
+        <div class="error-msg" id="authError"></div>
+    </div>
+</div>
+
+<!-- Email Confirmed -->
+<div id="confirmedScreen" class="screen">
+    <div style="width:100%">
+        <div class="confirmed-card">
+            <span class="big-icon">🎉</span>
+            <h2>Email Confirmed!</h2>
+            <p>Welcome to The Bread Corner loyalty program!<br>Start collecting stamps on your next visit.</p>
+        </div>
+        <div class="card" style="text-align:center">
+            <p style="font-size:14px;color:var(--text-light);margin-bottom:16px">You are now registered at</p>
+            <p style="font-family:'Playfair Display',serif;font-size:22px;color:var(--primary)">The Bread Corner</p>
+            <p style="font-size:12px;color:var(--text-light);margin-top:4px;margin-bottom:20px">Chandragiri, Kathmandu</p>
+            <button class="btn btn-primary" onclick="goToCard()">Go to My Stamp Card 🍞</button>
+        </div>
+    </div>
+</div>
+
+<!-- Reset Password -->
+<div id="resetScreen" class="screen">
+    <div class="header"><div class="logo">🍞</div><h1>The Bread Corner</h1><p>Set a new password</p></div>
+    <div class="reset-card">
+        <h2>🔐 New Password</h2>
+        <p>Enter a new password for your account.</p>
+        <div class="form-group">
+            <label>New Password</label>
+            <input type="password" id="newPassword" placeholder="Min. 6 characters">
+        </div>
+        <div class="form-group">
+            <label>Confirm Password</label>
+            <input type="password" id="confirmPassword" placeholder="Repeat password">
+        </div>
+        <button class="btn btn-primary" onclick="updatePassword()">Save New Password</button>
+        <div class="error-msg" id="resetError"></div>
+        <div class="success-msg" id="resetDone"></div>
+    </div>
+</div>
+
+<!-- Loyalty Card -->
+<div id="cardScreen" class="screen">
+    <div class="header"><div class="logo">🍞</div><h1>The Bread Corner</h1><p>Chandragiri · 970-5380567</p></div>
+    <div style="width:100%">
+        <div class="loyalty-card">
+            <div class="customer-name" id="custName">—</div>
+            <div class="customer-email" id="custContact">—</div>
+            <div class="stamp-big" id="custStamps">0</div>
+            <div class="stamp-sub">/ 10 stamps collected</div>
+            <div class="visits" id="custVisits">0 total visits</div>
+        </div>
+        <div class="card" style="margin-bottom:16px">
+            <p style="font-size:12px;font-weight:600;letter-spacing:0.8px;color:var(--text-light);margin-bottom:14px">YOUR STAMP CARD</p>
+            <div class="stamp-grid" id="stampGrid"></div>
+            <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+            <div class="progress-text" id="progressText">Scan QR code after each purchase</div>
+        </div>
+        <div class="info-bar">
+            <span>🎁 Bakery Treats Earned</span>
+            <span id="custRewards">0 treats</span>
+        </div>
+        <button class="btn btn-outline" onclick="signOut()" style="margin-top:4px">Sign Out</button>
+    </div>
+</div>
+
+<!-- Reward Screen -->
+<div id="rewardScreen" class="screen">
+    <div style="width:100%">
+        <div class="reward-card">
+            <span class="big-emoji">🏆</span>
+            <h2>FREE TREAT UNLOCKED!</h2>
+            <p>You've collected all 10 stamps!<br>Show this screen to the owner to claim your free treat!</p>
+        </div>
+        <div class="reward-voucher">
+            <p style="font-size:13px;color:var(--text-light);margin-bottom:6px">🍞 Loyalty Reward from</p>
+            <div class="shop-name">The Bread Corner</div>
+            <p style="font-size:12px;color:var(--text-light);margin-top:2px">Chandragiri, Kathmandu</p>
+            <div style="margin:18px 0;padding:16px;background:#FFF9EC;border-radius:12px;border:1px solid #F5CA3A">
+                <p style="font-size:13px;color:var(--text-light)">You earned</p>
+                <div class="free-item">🎉 1 FREE TREAT 🎉</div>
+                <p style="font-size:13px;font-weight:600;color:var(--primary);margin-top:4px" id="rewardName"></p>
+            </div>
+            <p class="valid">Show this to the owner · Claim your reward!</p>
+        </div>
+        <button class="btn btn-primary" onclick="goBack()">← Back to My Card</button>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── CONFIG ───────────────────────────────────────────────────────────────────
+const SUPABASE_URL      = 'https://qfqvloumyjendwzarrva.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFmcXZsb3VteWplbmR3emFycnZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYwMDk2MzIsImV4cCI6MjA5MTU4NTYzMn0.sC7QYGFv8goj3EXCaCIIWM3naF9iXBo0L0849u1Z53o';
+// ─────────────────────────────────────────────────────────────────────────────
+
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let isCardLoaded = false;
+let loginMethod  = 'email'; // 'email' or 'phone'
+
+// ── Phone helpers ──────────────────────────────────────────────────────────────
+// Converts phone number to a fake email used internally for Supabase auth
+// e.g. 9841234567 → ph9841234567@breadcorner.app
+function phoneToFakeEmail(phone) {
+    let p = phone.replace(/[\s\-\(\)\+]/g, '');
+    if (p.startsWith('977') && p.length === 13) p = p.slice(3); // remove +977
+    return 'ph' + p + '@breadcorner.app';
+}
+function isPhoneUser(email) {
+    return email && email.startsWith('ph') && email.endsWith('@breadcorner.app');
+}
+// Returns display-friendly contact string
+function displayContact(customer) {
+    if (isPhoneUser(customer.email)) {
+        const phone = customer.phone || customer.email.replace('ph','').replace('@breadcorner.app','');
+        return '📱 ' + phone;
+    }
+    return customer.email;
+}
+
+// ── Floating bakery items ──────────────────────────────────────────────────────
+(function(){
+    const items = [
+        ['🥐',28,52,0.22],['🎂',26,48,0.18],['☕',24,40,0.20],
+        ['🧁',26,46,0.20],['🥖',28,50,0.18],['🍩',24,44,0.20],
+        ['🍰',24,42,0.18],['🫖',26,44,0.16],['🍞',30,56,0.22],
+        ['🥮',22,38,0.16],['🧇',24,42,0.18],['🍪',22,36,0.18],
+        ['🧋',22,38,0.16],['🥨',22,40,0.16],['🍫',20,34,0.14],
+        ['☕',20,32,0.14],['🥐',20,36,0.14],['🎂',18,30,0.12],
+        ['🍞',18,28,0.12],['🧁',16,26,0.10],
+    ];
+    const paths = ['float-a','float-b','float-c'];
+    const bg = document.getElementById('floatingBg');
+    items.forEach(([emoji,minSize,maxSize,op]) => {
+        const el  = document.createElement('span');
+        const sz  = Math.random()*(maxSize-minSize)+minSize;
+        const dur = Math.random()*14+9;
+        const del = Math.random()*12;
+        el.className   = `float-item ${paths[Math.floor(Math.random()*3)]}`;
+        el.textContent = emoji;
+        el.style.cssText = `font-size:${sz}px;left:${Math.random()*98}%;animation-duration:${dur}s;animation-delay:-${del}s;--op:${op};`;
+        bg.appendChild(el);
+    });
+})();
+
+// ── Confetti ──────────────────────────────────────────────────────────────────
+function showConfetti() {
+    const colors = ['#D4A017','#7B3F00','#FFD700','#FF6B6B','#4CAF50','#2196F3','#E91E63'];
+    for(let i=0;i<100;i++){
+        const c=document.createElement('div'); const size=Math.random()*10+5;
+        c.className='confetti-piece';
+        c.style.cssText=`width:${size}px;height:${size}px;background:${colors[Math.floor(Math.random()*colors.length)]};left:${Math.random()*100}vw;top:-20px;border-radius:${Math.random()>0.5?'50%':'2px'};animation-duration:${Math.random()*2+1.5}s;animation-delay:${Math.random()*0.5}s;`;
+        document.body.appendChild(c);
+        setTimeout(()=>c.remove(),4000);
+    }
+}
+
+// ── Utils ──────────────────────────────────────────────────────────────────────
+function getToday(){ return new Date().toISOString().split('T')[0]; }
+function showScreen(id){
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+}
+function showToast(msg,ms=3500){
+    const t=document.getElementById('toast');
+    t.textContent=msg; t.classList.add('show');
+    setTimeout(()=>t.classList.remove('show'),ms);
+}
+
+// ── Method Toggle (Email ↔ Phone) ─────────────────────────────────────────────
+function switchMethod(method) {
+    loginMethod = method;
+    document.getElementById('methodBtnEmail').classList.toggle('active', method==='email');
+    document.getElementById('methodBtnPhone').classList.toggle('active', method==='phone');
+
+    // Login form
+    document.getElementById('loginEmailFields').style.display  = method==='email' ? 'block' : 'none';
+    document.getElementById('loginPhoneFields').style.display  = method==='phone' ? 'block' : 'none';
+    document.getElementById('forgotBox').style.display         = 'none';
+    document.getElementById('forgotPhoneBox').style.display    = 'none';
+    document.getElementById('resetSuccess').style.display      = 'none';
+
+    // Register form — each method has its own full section
+    document.getElementById('regEmailFields').style.display    = method==='email' ? 'block' : 'none';
+    document.getElementById('regPhoneFields').style.display    = method==='phone' ? 'block' : 'none';
+
+    document.getElementById('authError').style.display = 'none';
+}
+
+// ── Tab Toggle (Sign In ↔ Register) ───────────────────────────────────────────
+function switchTab(tab){
+    document.getElementById('loginTab').classList.toggle('active',    tab==='login');
+    document.getElementById('registerTab').classList.toggle('active', tab==='register');
+    document.getElementById('loginForm').style.display    = tab==='login'    ? 'block' : 'none';
+    document.getElementById('registerForm').style.display = tab==='register' ? 'block' : 'none';
+    document.getElementById('authError').style.display='none';
+}
+
+// ── Forgot Password ────────────────────────────────────────────────────────────
+function toggleForgot(){
+    if(loginMethod === 'phone'){
+        const b=document.getElementById('forgotPhoneBox');
+        b.style.display=b.style.display==='block'?'none':'block';
+        document.getElementById('forgotBox').style.display='none';
+    } else {
+        const b=document.getElementById('forgotBox');
+        b.style.display=b.style.display==='block'?'none':'block';
+        document.getElementById('forgotPhoneBox').style.display='none';
+        document.getElementById('resetSuccess').style.display='none';
+    }
+}
+async function sendReset(){
+    const email=document.getElementById('forgotEmail').value.trim();
+    if(!email){showToast('Please enter your email first.');return;}
+    const {error}=await db.auth.resetPasswordForEmail(email,{
+        redirectTo:'https://thebreadcorner.netlify.app'
+    });
+    if(error){showToast('Error: '+error.message);return;}
+    document.getElementById('forgotBox').style.display='none';
+    document.getElementById('resetSuccess').style.display='block';
+}
+
+// ── Update Password (from reset link) ─────────────────────────────────────────
+async function updatePassword(){
+    const np=document.getElementById('newPassword').value;
+    const cp=document.getElementById('confirmPassword').value;
+    const err=document.getElementById('resetError');
+    const done=document.getElementById('resetDone');
+    if(!np||!cp){err.textContent='Please fill in both fields.';err.style.display='block';return;}
+    if(np!==cp){err.textContent='Passwords do not match.';err.style.display='block';return;}
+    if(np.length<6){err.textContent='Password must be at least 6 characters.';err.style.display='block';return;}
+    const {error}=await db.auth.updateUser({password:np});
+    if(error){err.textContent=error.message;err.style.display='block';return;}
+    err.style.display='none';
+    done.textContent='✅ Password updated! Redirecting to your card...';
+    done.style.display='block';
+    setTimeout(async()=>{
+        const {data:{session}}=await db.auth.getSession();
+        if(session) await loadCard(session.user);
+    },2000);
+}
+
+// ── Login ──────────────────────────────────────────────────────────────────────
+async function loginUser(){
+    const pass = document.getElementById('loginPassword').value;
+    const err  = document.getElementById('authError');
+    let email  = '';
+
+    if(loginMethod === 'email'){
+        email = document.getElementById('loginEmail').value.trim();
+        if(!email || !pass){ err.textContent='Please fill in email and password.'; err.style.display='block'; return; }
+    } else {
+        const phone = document.getElementById('loginPhone').value.trim();
+        if(!phone || !pass){ err.textContent='Please fill in phone number and password.'; err.style.display='block'; return; }
+        email = phoneToFakeEmail(phone);
+    }
+
+    const {error} = await db.auth.signInWithPassword({email, password:pass});
+    if(error){
+        err.textContent = loginMethod==='phone'
+            ? '❌ Wrong phone number or password. Not registered yet? Click "New? Register".'
+            : '❌ ' + error.message;
+        err.style.display='block';
+    }
+}
+
+// ── Register ───────────────────────────────────────────────────────────────────
+async function registerUser(){
+    const err = document.getElementById('authError');
+    let name='', pass='', email='', phone='';
+
+    if(loginMethod === 'email'){
+        name  = document.getElementById('regName').value.trim();
+        email = document.getElementById('regEmail').value.trim();
+        phone = document.getElementById('regPhoneOptional').value.trim();
+        pass  = document.getElementById('regEmailPassword').value;
+        if(!name)  { err.textContent='Please enter your full name.';     err.style.display='block'; return; }
+        if(!email) { err.textContent='Please enter your email address.'; err.style.display='block'; return; }
+        if(!pass)  { err.textContent='Please choose a password.';        err.style.display='block'; return; }
+    } else {
+        name  = document.getElementById('regNamePhone').value.trim();
+        phone = document.getElementById('regPhone').value.trim();
+        pass  = document.getElementById('regPhonePassword').value;
+        if(!name)  { err.textContent='Please enter your full name.';         err.style.display='block'; return; }
+        if(!phone) { err.textContent='Please enter your phone number.';      err.style.display='block'; return; }
+        if(phone.replace(/\D/g,'').length < 9){ err.textContent='Please enter a valid 10-digit phone number.'; err.style.display='block'; return; }
+        if(!pass)  { err.textContent='Please choose a password.';            err.style.display='block'; return; }
+        email = phoneToFakeEmail(phone);
+    }
+
+    if(pass.length < 6){ err.textContent='Password must be at least 6 characters.'; err.style.display='block'; return; }
+
+    const {error} = await db.auth.signUp({
+        email, password: pass,
+        options:{ data:{ full_name:name, phone, loginType:loginMethod } }
+    });
+
+    if(error){
+        if(error.message.toLowerCase().includes('already registered')){
+            err.textContent = loginMethod==='phone'
+                ? '⚠️ This phone number is already registered. Go to "Sign In".'
+                : '⚠️ This email is already registered. Go to "Sign In".';
+        } else {
+            err.textContent = '❌ ' + error.message;
+        }
+        err.style.display='block';
+    } else {
+        err.style.display='none';
+        if(loginMethod === 'phone'){
+            showToast('✅ Account created! Signing you in...',4000);
+        } else {
+            showToast('📧 Check your email and click the confirmation link!',6000);
+            document.getElementById('loginEmail').value = email;
+            switchTab('login');
+        }
+    }
+}
+
+// ── Card ───────────────────────────────────────────────────────────────────────
+function renderStamps(stamps,animate=false){
+    const grid=document.getElementById('stampGrid');
+    grid.innerHTML='';
+    for(let i=0;i<10;i++){
+        const d=document.createElement('div');
+        d.className='stamp '+(i<stamps?'filled':'empty');
+        if(animate&&i===stamps-1)d.classList.add('new-stamp');
+        grid.appendChild(d);
+    }
+    document.getElementById('progressFill').style.width=(stamps/10*100)+'%';
+    const left=10-stamps;
+    document.getElementById('progressText').textContent=left>0
+        ?`${left} more stamp${left>1?'s':''} for a free treat!`
+        :'🎉 Free treat earned — show this to the owner!';
+}
+
+async function getOrCreateCustomer(user){
+    let {data,error}=await db.from('customers').select('*').eq('user_id',user.id).single();
+    if(error && error.code==='PGRST116'){
+        const meta  = user.user_metadata || {};
+        const name  = meta.full_name || (isPhoneUser(user.email) ? 'Customer' : user.email.split('@')[0]);
+        const phone = meta.phone || '';
+        const res   = await db.from('customers')
+            .insert({user_id:user.id, name, email:user.email, phone, stamps:0, total_stamps:0, rewards_earned:0})
+            .select().single();
+        if(res.error) throw res.error;
+        data = res.data;
+    }
+    return data;
+}
+
+async function tryAddStamp(user,customer){
+    // Stamps only added when page opened via QR code (?s=1)
+    const fromQR=new URLSearchParams(window.location.search).get('s')==='1';
+    if(!fromQR) return{customer,stamped:false};
+
+    const today=getToday();
+    const {data:already}=await db.from('stamp_logs')
+        .select('id').eq('user_id',user.id).eq('day_code',today).single();
+    if(already){
+        history.replaceState({},'',location.pathname);
+        return{customer,stamped:false};
+    }
+    if(customer.stamps>=10){
+        history.replaceState({},'',location.pathname);
+        return{customer,stamped:false};
+    }
+
+    const newStamps  = customer.stamps+1;
+    const newTotal   = customer.total_stamps+1;
+    const newRewards = newStamps>=10 ? customer.rewards_earned+1 : customer.rewards_earned;
+
+    await db.from('customers').update({
+        stamps:newStamps, total_stamps:newTotal,
+        rewards_earned:newRewards, last_visit:new Date().toISOString()
+    }).eq('user_id',user.id);
+    await db.from('stamp_logs').insert({user_id:user.id, customer_id:customer.id, day_code:today});
+    history.replaceState({},'',location.pathname);
+
+    return{customer:{...customer,stamps:newStamps,total_stamps:newTotal,rewards_earned:newRewards},stamped:true};
+}
+
+async function loadCard(user){
+    isCardLoaded=true;
+    showScreen('loadingScreen');
+    let customer = await getOrCreateCustomer(user);
+    const res    = await tryAddStamp(user,customer);
+    const stamped= res.stamped;
+    customer     = res.customer;
+
+    document.getElementById('custName').textContent    = customer.name || 'Customer';
+    document.getElementById('custContact').textContent = displayContact(customer);
+    document.getElementById('custStamps').textContent  = customer.stamps;
+    document.getElementById('custVisits').textContent  = `${customer.total_stamps} total visits`;
+    document.getElementById('custRewards').textContent = `${customer.rewards_earned} treat${customer.rewards_earned!==1?'s':''}`;
+    document.getElementById('rewardName').textContent  = customer.name || '';
+    renderStamps(customer.stamps, stamped);
+
+    if(customer.stamps>=10){
+        showScreen('rewardScreen'); showConfetti();
+        if(stamped) showToast('🏆 You earned a free treat!',5000);
+    } else {
+        showScreen('cardScreen');
+        if(stamped) showToast(`✅ Stamp added! ${customer.stamps}/10`,3000);
+    }
+}
+
+function goToCard()  { isCardLoaded=false; db.auth.getSession().then(({data:{session}})=>{ if(session) loadCard(session.user); }); }
+function goBack()    { showScreen('cardScreen'); }
+async function signOut(){ isCardLoaded=false; await db.auth.signOut(); showScreen('loginScreen'); }
+
+// ── Init ───────────────────────────────────────────────────────────────────────
+(async()=>{
+    const hash=window.location.hash;
+    if(hash.includes('type=recovery')){
+        showScreen('resetScreen');
+        return;
+    }
+
+    const {data:{session}}=await db.auth.getSession();
+    if(session){
+        await loadCard(session.user);
+    } else {
+        showScreen('loginScreen');
+    }
+
+    db.auth.onAuthStateChange(async(event,session)=>{
+        if(event==='PASSWORD_RECOVERY'){
+            isCardLoaded=false;
+            showScreen('resetScreen');
+        } else if(event==='SIGNED_IN' && session && !isCardLoaded){
+            const isEmailConfirm = window.location.hash.includes('type=signup') ||
+                                   window.location.hash.includes('confirmation');
+            if(isEmailConfirm){
+                window.location.hash='';
+                showScreen('confirmedScreen');
+                isCardLoaded=true;
+            } else {
+                await loadCard(session.user);
+            }
+        } else if(event==='SIGNED_OUT'){
+            isCardLoaded=false;
+            showScreen('loginScreen');
+        }
+    });
+})();
+</script>
+</body>
+</html>
