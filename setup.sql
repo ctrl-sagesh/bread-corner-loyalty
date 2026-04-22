@@ -46,8 +46,8 @@ DROP POLICY IF EXISTS "logs_insert"      ON public.stamp_logs;
 CREATE POLICY "customers_select" ON public.customers
     FOR SELECT USING (
         auth.uid() = user_id
-        OR auth.jwt() ->> 'email' = 'sageshadhikari@gmail.com'
-        OR auth.jwt() ->> 'email' = 'rajthapasubodh@gmail.com'
+        OR auth.jwt() ->> 'email' = 'admin email'
+        OR auth.jwt() ->> 'email' = 'admin email'
     );
 
 -- Users can create their own profile
@@ -58,8 +58,8 @@ CREATE POLICY "customers_insert" ON public.customers
 CREATE POLICY "customers_update" ON public.customers
     FOR UPDATE USING (
         auth.uid() = user_id
-        OR auth.jwt() ->> 'email' = 'sageshadhikari@gmail.com'
-        OR auth.jwt() ->> 'email' = 'rajthapasubodh@gmail.com'
+        OR auth.jwt() ->> 'email' = 'admin email'
+        OR auth.jwt() ->> 'email' = 'admin email'
     );
 
 -- 6. STAMP LOGS policies
@@ -67,8 +67,8 @@ CREATE POLICY "customers_update" ON public.customers
 CREATE POLICY "logs_select" ON public.stamp_logs
     FOR SELECT USING (
         auth.uid() = user_id
-        OR auth.jwt() ->> 'email' = 'sageshadhikari@gmail.com'
-        OR auth.jwt() ->> 'email' = 'rajthapasubodh@gmail.com'
+        OR auth.jwt() ->> 'email' = 'admin email'
+        OR auth.jwt() ->> 'email' = 'admin email'
     );
 
 -- Users can insert their own logs
